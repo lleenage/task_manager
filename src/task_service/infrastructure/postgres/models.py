@@ -1,13 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import DateTime, String, Text, func,  ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from task_service.infrastructure.postgres.base import Base
 
 
 class Task(Base):
     __tablename__ = "tasks"
+    __table_args__ = {"schema": "task_service"}
+
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
@@ -34,3 +36,30 @@ class Task(Base):
         onupdate=func.timezone("UTC", func.current_timestamp()),
     )
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=False), nullable=True)
+
+    comments: Mapped[list["Comment"]] = relationship(
+        "Comment", back_populates="task", cascade="all, delete-orphan"
+    )
+
+class Comment(Base):
+    __tablename__ = "comments"
+    __table_args__ = {"schema": "task_service"}
+
+    id: Mapped[int] = mapped_column(primary_key = True, autoincrement = True)
+    user_name: Mapped[str] = mapped_column(String(50), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False),
+        server_default=func.timezone("UTC", func.current_timestamp()),
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False),
+        server_default=func.timezone("UTC", func.current_timestamp()),
+        onupdate=func.timezone("UTC", func.current_timestamp()),
+    )
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("task_service.tasks.id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    task: Mapped[Task] = relationship("Task", back_populates = "comments")
