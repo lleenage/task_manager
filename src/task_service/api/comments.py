@@ -48,7 +48,6 @@ async def create_comment(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task not found"
         )
-    
     except ValueError as ve:
         logger.error(f"Validation error: {ve}")
         raise HTTPException(
