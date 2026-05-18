@@ -10,8 +10,10 @@ from task_service.domain.use_cases.create_task import CreateTaskUseCase
 from task_service.domain.use_cases.delete_task import DeleteTaskUseCase
 from task_service.domain.use_cases.get_tasks import GetTasksUseCase
 from task_service.domain.use_cases.update_task import UpdateTaskUseCase
+from task_service.domain.use_cases.create_comment import CreateCommentUseCase
+from task_service.domain.use_cases.get_task_comment import GetCommentByTaskUseCase
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, CommentRepository
 from task_service.infrastructure.rabbitmq.broker import broker
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
@@ -58,6 +60,10 @@ class RepositoryProvider(Provider):
     scope = Scope.REQUEST
 
     @provide
+    def get_comment_repository(self) -> CommentRepository:
+        return CommentRepository()
+
+    @provide
     def get_task_repository(self) -> TaskRepository:
         return TaskRepository()
 
@@ -76,6 +82,26 @@ class ServiceProvider(Provider):
 
 class UseCaseProvider(Provider):
     scope = Scope.REQUEST
+
+    @provide
+    def get_create_comment(
+        self,
+        database: Database,
+        repository: CommentRepository,
+        publisher: RabbitMQPublisher,
+        cache: RedisRepository,
+        kafka_publisher: KafkaPublisher,
+    ) -> CreateCommentUseCase:
+        return CreateCommentUseCase(database, repository, publisher, cache, kafka_publisher)
+    
+    @provide
+    def get_get_comments(
+        self,
+        database: Database,
+        repository: CommentRepository,
+        cache: RedisRepository,
+    ) -> GetCommentByTaskUseCase:
+        return GetCommentByTaskUseCase(database, repository, cache)
 
     @provide
     def get_create_task(

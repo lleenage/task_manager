@@ -6,11 +6,65 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from task_service.core.exceptions.tasks import TaskNotFoundException
 from task_service.core.logger import get_logger, log
-from task_service.infrastructure.postgres.models import Task
+from task_service.infrastructure.postgres.models import Task, Comment
 from task_service.schemas.task import CreateTask, TaskFilters, TaskSchema, UpdateTask
+from task_service.schemas.comment import CommentCreate, CommentResponse
+from task_service.core.exceptions.comments import CommentsNotFoundException
+
 
 logger = get_logger(__name__)
 
+
+class CommentRepository:
+    """Репозиторий для работы с комментариями."""
+
+    _comments_collection: Type[Comment] = Comment
+
+    @log(logger)
+    async def create_comment(
+        self,
+        session: AsyncSession,
+        comment: CommentCreate,
+    ) -> CommentResponse:
+        
+        task_exists = await session.scalar(
+        select(Task).where(Task.id == comment.task_id)
+        )
+        if not task_exists:
+            raise ValueError(f"Task with ID {comment.task_id} does not exist")
+
+        values = comment.model_dump()
+        query = insert(self._comments_collection).values(values).returning(self._comments_collection)
+
+        try:
+            result = await session.scalar(query)
+            await session.flush()
+            # await session.commit()
+        except Exception as e:
+            await session.rollback()
+            raise RuntimeError(f"Database error when creating comment: {e}")
+
+        return CommentResponse.model_validate(result)
+
+    @log(logger)
+    async def get_task_comments(
+        self,
+        session: AsyncSession,
+        task_id: int
+    ) -> list[CommentResponse]:
+        try:
+            query = (
+                select(self._comments_collection)
+                .where(self._comments_collection.task_id == task_id)
+                .order_by(self._comments_collection.created_at.desc())
+            )
+            result = await session.scalars(query)
+            db_comments = result.all()
+            return [CommentResponse.model_validate(obj=obj) for obj in db_comments]
+        
+        except Exception as e:
+            raise CommentsNotFoundException("Комментариев нет или они не найдены.")
+        
 
 class TaskRepository:
     """Репозиторий для работы с задачами."""
