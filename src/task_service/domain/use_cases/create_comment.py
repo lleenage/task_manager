@@ -38,6 +38,7 @@ class CreateCommentUseCase:
         # Отправляем уведомление в RabbitMQ (для нотификаций)
         notification = CommentNotificationMessage(
             comment_id=created_comment.id,
+            task_id=created_comment.task_id,
             event_type=CommentEventType.CREATED,
             content=created_comment.content,
             user_name=created_comment.user_name

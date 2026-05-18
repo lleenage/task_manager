@@ -7,7 +7,6 @@ class CommentCreate(BaseModel):
     """Схема для создания комментария."""
 
     user_name: str
-    user_id: int
     content: str
     task_id: int
 
@@ -35,6 +34,7 @@ class CommentEventType(str, Enum):
 class CommentNotificationMessage(BaseModel):
     """Сообщение для RabbitMQ о событии задачи."""
 
+    task_id: int
     comment_id: int
     content: str
     user_name: str
