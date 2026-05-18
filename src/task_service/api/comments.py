@@ -3,12 +3,11 @@ from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, HTTPException
 from starlette import status
 
-from task_service.api.depends import get_current_user
+from task_service.api.depends import get_user_name
 from task_service.core.exceptions.tasks import TaskNotFoundException
 from task_service.core.logger import get_logger, log
 from task_service.domain.use_cases.get_task_comment import GetCommentByTaskUseCase
 from task_service.domain.use_cases.create_comment import CreateCommentUseCase
-from task_service.schemas.api.comments import CreateCommentRequestPayload
 
 from task_service.schemas.auth import AccessTokenData 
 from task_service.schemas.comment import CommentResponse, CommentCreate
@@ -29,17 +28,14 @@ async def create_comment(
     task_id: int,
     content: str,
     use_case: FromDishka[CreateCommentUseCase],
-    payload: CreateCommentRequestPayload,
-    current_user: AccessTokenData = Depends(get_current_user),
+    current_user: AccessTokenData = Depends(get_user_name),
 ) -> CommentResponse:
     """Создать новый комментарий."""
     try:
         comment_data = CommentCreate(
             user_name=current_user.username,
-            user_id=current_user.user_id,
             content=content,
             task_id=task_id,
-            **payload.model_dump(exclude={"task_id"})
         )
         result = await use_case.execute(comment=comment_data)
         return CommentResponse.model_validate(result)
