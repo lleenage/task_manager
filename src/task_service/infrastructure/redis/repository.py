@@ -6,6 +6,8 @@ from redis.asyncio import Redis
 from task_service.core.config import settings
 from task_service.core.logger import get_logger
 from task_service.schemas.task import TaskSchema
+from task_service.schemas.statistics import TaskStatistics
+
 
 logger = get_logger(__name__)
 
@@ -21,6 +23,52 @@ class RedisRepository:
         decode_responses=True,
     )
 
+    async def get_task_statistics(self, cache_key) -> TaskStatistics | None:
+        """Получить статистику из кэша."""
+        try:
+            data = await self._redis.get(cache_key)
+            if not data:
+                logger.debug(f"Cache miss for key: {cache_key}")
+                return None
+
+            logger.debug(f"Cache hit for key: {cache_key}")
+            try:
+                return TaskStatistics.model_validate_json(data)
+            except ValidationError as e:
+                logger.warning(
+                    f"Invalid data in cache for key {cache_key}: {e}"
+                )
+                await self._redis.delete(cache_key)
+                return None
+        except Exception as e:
+            logger.error(f"Redis error while getting cache key {cache_key}: {e}")
+            return None
+        
+    async def set_task_statistics(
+            self,
+            key: str,
+            value: TaskStatistics,
+            ex: int | None = None
+        ) -> None:
+        """Сохранить статистику в кэш."""
+        try:
+            ttl = ex or settings.REDIS_CACHE_TTL
+            json_value = value.json()
+
+            await self._redis.setex(
+                key,
+                ttl,
+                json_value
+            )
+            logger.debug(f"Cache set for key: {key}, TTL: {ttl}s")
+        except Exception as e:
+            logger.error(f"Redis error while setting cache key {key}: {e}")
+
+    async def delete_by_key(self, key: str) -> None:
+        """Удалить задачу из кэша."""
+        await self._redis.delete(key)
+        
+        
     async def get_task(self, task_id: int) -> TaskSchema | None:
         """Получить задачу из кэша."""
         data = await self._redis.get(str(task_id))
