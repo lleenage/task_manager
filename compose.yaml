@@ -23,6 +23,29 @@ services:
       context: .
     pull_policy: build
 
+  arq_worker:
+    container_name: arq_worker
+    image: task-service:latest
+    platform: linux/amd64
+    volumes:
+      - ./src:/app/src
+      - ./alembic:/app/alembic
+      - ./tests:/app/tests
+      - ./pytest.ini:/app/pytest.ini
+    env_file:
+      - env/task-service.env
+      - env/postgres.env
+      - env/rabbitmq.env
+      - env/redis.env
+      - env/kafka.env
+    networks:
+      - tasks
+    build:
+      context: .
+    pull_policy: build
+    command: ["arq", "arq_worker.WorkerSettings"]
+
+
 networks:
   tasks:
     external: true
