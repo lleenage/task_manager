@@ -55,6 +55,8 @@ class UpdateTaskUseCase:
             event_type = TaskEventType.STATUS_CHANGED
         elif task.assignee and old_task.assignee != task.assignee:
             event_type = TaskEventType.ASSIGNED
+        elif task.updated_by == "system:auto_escalation":
+            event_type = TaskEventType.PRIORITY_ESCALATED
 
         # Отправляем уведомление в RabbitMQ (для нотификаций)
         notification = TaskNotificationMessage(
