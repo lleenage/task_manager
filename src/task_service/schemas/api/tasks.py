@@ -55,6 +55,7 @@ class TaskResponse(BaseModel):
     title: str
     description: Optional[str]
     status: TaskStatus
+    status_updated_at: datetime
     priority: TaskPriority
     assignee: Optional[str]
     due_date: Optional[datetime]
