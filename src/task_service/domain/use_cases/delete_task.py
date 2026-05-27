@@ -32,7 +32,6 @@ class DeleteTaskUseCase:
         async with self._database.session() as session:
             # Получаем задачу перед удалением для события в Kafka
             task = await self._repository.get_one_task(session, task_id)
-            await self._repository.delete_task(session, task_id)
 
             await self._history_repo.create_task_history(
                 session,
@@ -42,6 +41,8 @@ class DeleteTaskUseCase:
                 new_data=None,
                 change_type=ChangeType.DELETED
             )
+            
+            await self._repository.delete_task(session, task_id)
 
         # Удаляем из кэша
         await self._cache.delete_task(task_id)
