@@ -1,6 +1,6 @@
 from task_service.core.logger import get_logger, log
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, TaskHistoryRepository
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
 from task_service.infrastructure.kafka.publisher import KafkaPublisher
@@ -10,6 +10,7 @@ from task_service.schemas.task import (
     TaskSchema,
     UpdateTask,
 )
+from task_service.schemas.task_history import UpdateTaskHistory, ChangeType
 
 logger = get_logger(__name__)
 
@@ -21,12 +22,14 @@ class UpdateTaskUseCase:
         self,
         database: Database,
         repository: TaskRepository,
+        history_repository: TaskHistoryRepository, 
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
     ) -> None:
         self._database = database
         self._repository = repository
+        self._history_repo = history_repository
         self._publisher = publisher
         self._cache = cache
         self._kafka_publisher = kafka_publisher
@@ -34,7 +37,7 @@ class UpdateTaskUseCase:
     @log(logger)
     async def execute(
         self,
-        task: UpdateTask,
+        task: UpdateTask, 
         task_id: int,
         updated_by: str,
     ) -> TaskSchema:
@@ -45,6 +48,15 @@ class UpdateTaskUseCase:
 
             updated_task = await self._repository.update_task(session, task_id, task)
 
+            await self._history_repo.create_task_history(
+                session,
+                task_id=task_id,
+                changed_by=updated_by,
+                old_data=old_task.model_dump(),
+                new_data=updated_task.model_dump(),
+                change_type=ChangeType.UPDATED
+            )
+            
         # Обновляем кэш
         await self._cache.delete_task(task_id)
         await self._cache.set_task(updated_task)
