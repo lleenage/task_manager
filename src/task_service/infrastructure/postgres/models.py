@@ -47,7 +47,7 @@ class TaskHistory(Base):
 
     id : Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     task_id: Mapped[int] = mapped_column(
-        ForeignKey("task_service.tasks.id", ondelete="CASCADE"),
+        ForeignKey("task_service.tasks.id"),
         nullable=False
     )
     changed_by: Mapped[str] = mapped_column(String(255), nullable=False)
