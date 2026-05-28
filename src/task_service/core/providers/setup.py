@@ -10,8 +10,9 @@ from task_service.domain.use_cases.create_task import CreateTaskUseCase
 from task_service.domain.use_cases.delete_task import DeleteTaskUseCase
 from task_service.domain.use_cases.get_tasks import GetTasksUseCase
 from task_service.domain.use_cases.update_task import UpdateTaskUseCase
+from task_service.domain.use_cases.get_task_history import GetTaskHistoryUseCase
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, TaskHistoryRepository
 from task_service.infrastructure.rabbitmq.broker import broker
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
@@ -58,6 +59,10 @@ class RepositoryProvider(Provider):
     scope = Scope.REQUEST
 
     @provide
+    def get_task_history_repository(self) -> TaskHistoryRepository:
+        return TaskHistoryRepository()
+
+    @provide
     def get_task_repository(self) -> TaskRepository:
         return TaskRepository()
 
@@ -78,15 +83,24 @@ class UseCaseProvider(Provider):
     scope = Scope.REQUEST
 
     @provide
+    def get_get_task_history(
+        self,
+        database: Database,
+        repository: TaskHistoryRepository,
+    ) -> GetTaskHistoryUseCase:
+        return GetTaskHistoryUseCase(database, repository)
+
+    @provide
     def get_create_task(
         self,
         database: Database,
         repository: TaskRepository,
+        history_repository: TaskHistoryRepository,
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
     ) -> CreateTaskUseCase:
-        return CreateTaskUseCase(database, repository, publisher, cache, kafka_publisher)
+        return CreateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher)
 
     @provide
     def get_get_tasks(
@@ -102,21 +116,23 @@ class UseCaseProvider(Provider):
         self,
         database: Database,
         repository: TaskRepository,
+        history_repository: TaskHistoryRepository,
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
     ) -> UpdateTaskUseCase:
-        return UpdateTaskUseCase(database, repository, publisher, cache, kafka_publisher)
+        return UpdateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher)
 
     @provide
     def get_delete_task(
         self,
         database: Database,
         repository: TaskRepository,
+        history_repository: TaskHistoryRepository,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
     ) -> DeleteTaskUseCase:
-        return DeleteTaskUseCase(database, repository, cache, kafka_publisher)
+        return DeleteTaskUseCase(database, repository, history_repository, cache, kafka_publisher)
 
 
 class MetricsProvider(Provider):
