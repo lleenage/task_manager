@@ -53,7 +53,7 @@ class UpdateTaskUseCase:
         event_type = TaskEventType.UPDATED
         if task.status and old_task.status != task.status:
             event_type = TaskEventType.STATUS_CHANGED
-        elif task.assignee and old_task.assignee != task.assignee:
+        elif task.assignees and old_task.assignees != task.assignees:
             event_type = TaskEventType.ASSIGNED
 
         # Отправляем уведомление в RabbitMQ (для нотификаций)
@@ -62,7 +62,7 @@ class UpdateTaskUseCase:
             event_type=event_type,
             task_title=updated_task.title,
             task_description=updated_task.description,
-            assignee=updated_task.assignee,
+            assignees=updated_task.assignees,
             status=updated_task.status,
             priority=updated_task.priority,
             created_by=updated_by,
