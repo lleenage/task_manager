@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Optional, List
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TaskStatus(str, Enum):
@@ -35,14 +35,13 @@ class TaskEventType(str, Enum):
 
 class BaseTask(BaseModel):
     """Базовая схема задачи."""
-
     model_config = ConfigDict(from_attributes=True)
 
     title: str
     description: Optional[str] = None
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
-    assignee: Optional[str] = None
+    assignees: Optional[List[str]] = None
     due_date: Optional[datetime] = None
 
 
@@ -79,7 +78,6 @@ class TaskFilters(BaseModel):
     search: Optional[str] = None
     status: Optional[TaskStatus] = None
     priority: Optional[TaskPriority] = None
-    assignee: Optional[str] = None
     created_by: Optional[str] = None
     created_at_gte: Optional[datetime] = None
     created_at_lte: Optional[datetime] = None
@@ -94,7 +92,7 @@ class TaskNotificationMessage(BaseModel):
     event_type: TaskEventType
     task_title: str
     task_description: Optional[str] = None
-    assignee: Optional[str] = None
+    assignees: Optional[List[str]] = None
     status: TaskStatus
     priority: TaskPriority
     created_by: str

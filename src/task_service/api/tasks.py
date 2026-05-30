@@ -1,7 +1,9 @@
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import SQLAlchemyError
 from starlette import status
+from pydantic import ValidationError
 
 from task_service.api.depends import get_current_user
 from task_service.core.exceptions.tasks import TaskNotFoundException
@@ -33,7 +35,7 @@ tasks_router = APIRouter(prefix="/tasks")
 @log(logger)
 async def get_all_tasks(
     use_case: FromDishka[GetTasksUseCase],
-    request: TasksRequest = Depends(),
+    request: TasksRequest = Depends()
 ) -> Pagination[TaskResponse]:
     """Получить список задач с фильтрацией и пагинацией."""
     try:
@@ -58,7 +60,8 @@ async def get_task(
 ) -> TaskResponse:
     """Получить задачу по ID."""
     try:
-        return TaskResponse.model_validate(await use_case.get_by_id(task_id))
+        task_schema = await use_case.get_by_id(task_id)
+        return TaskResponse(**task_schema.model_dump())
     except TaskNotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
@@ -77,11 +80,11 @@ async def create_task(
 ) -> TaskResponse:
     """Создать новую задачу."""
     try:
-        return TaskResponse.model_validate(
-            await use_case.execute(
-                task=CreateTask(created_by=current_user.username, **payload.model_dump()),
-            )
+        task_schema = await use_case.execute(
+            task=CreateTask(created_by=current_user.username, **payload.model_dump()),
         )
+
+        return TaskResponse(**task_schema.model_dump())
     except Exception as e:
         logger.error(f"Error creating task: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
@@ -101,15 +104,20 @@ async def update_task(
 ) -> TaskResponse:
     """Обновить задачу."""
     try:
-        return TaskResponse.model_validate(
-            await use_case.execute(
-                task=UpdateTask.model_validate(payload.model_dump(exclude_unset=True)),
-                task_id=task_id,
-                updated_by=current_user.username,
-            )
+        task_schema = await use_case.execute(
+            task=UpdateTask.model_validate(payload.model_dump(exclude_unset=True)),
+            task_id=task_id,
+            updated_by=current_user.username,
         )
+        return TaskResponse(**task_schema.model_dump())
     except TaskNotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+    except Exception as e:
+        logger.error(f"Error updating task {task_id}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error"
+        )
 
 
 @tasks_router.delete(

@@ -11,7 +11,7 @@ from task_service.domain.use_cases.delete_task import DeleteTaskUseCase
 from task_service.domain.use_cases.get_tasks import GetTasksUseCase
 from task_service.domain.use_cases.update_task import UpdateTaskUseCase
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, TaskAssigneeRepository
 from task_service.infrastructure.rabbitmq.broker import broker
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
@@ -56,6 +56,10 @@ class InfrastructureProvider(Provider):
 
 class RepositoryProvider(Provider):
     scope = Scope.REQUEST
+
+    @provide
+    def get_task_assignee_repository(self) -> TaskAssigneeRepository:
+        return TaskAssigneeRepository()
 
     @provide
     def get_task_repository(self) -> TaskRepository:

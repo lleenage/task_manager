@@ -66,7 +66,7 @@ class KafkaPublisher:
                     "created_at": task.created_at.isoformat(),
                     "updated_at": task.updated_at.isoformat(),
                     "metadata": {
-                        "assignee": task.assignee,
+                        "assignees": [email for email in task.assignees],
                         "priority": task.priority.value if task.priority else None,
                     },
                 },
