@@ -28,7 +28,7 @@ async def escalate_old_pending_tasks(ctx: Any) -> None:
             if not all([database, task_repository, update_task_use_case]):
                 raise ValueError("Failed to obtain required dependencies from container")
 
-            three_days_ago = datetime.utcnow() - timedelta(minutes=2) #days=3)
+            three_days_ago = datetime.utcnow() - timedelta(days=3)
             logger.debug(f"Searching for pending tasks created before: {three_days_ago}")
 
             async with database.session() as session:
