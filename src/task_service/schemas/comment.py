@@ -21,7 +21,6 @@ class CommentResponse(BaseModel):
 
     class Config:
         from_attributes = True
-        orm_mode = True
 
 class CommentEventType(str, Enum):
     """Типы событий комментария."""
