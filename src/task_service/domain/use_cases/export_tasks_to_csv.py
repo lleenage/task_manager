@@ -35,27 +35,32 @@ class ExportTasksToCSVUseCase:
             
             # Генерация CSV в памяти
             output = BytesIO()
-            text_wrapper = TextIOWrapper(output, encoding="utf-8", write_through=True)
-            writer = csv.writer(text_wrapper)
+            try:
+                text_wrapper = TextIOWrapper(output, encoding="utf-8", write_through=True)
+                writer = csv.writer(text_wrapper)
 
-            # Заголовки CSV
-            writer.writerow([
-                "id", "title", "status", "priority",
-                "assignee", "created_at", "updated_at"
-            ])
-
-            for task in tasks:
-                await writer.writerow([
-                    task.id,
-                    task.title,
-                    task.status,
-                    task.priority,
-                    task.assignee or "",
-                    task.created_at.isoformat() if task.created_at else "",
-                    task.updated_at.isoformat() if task.updated_at else ""
+                # Заголовки CSV
+                writer.writerow([
+                    "id", "title", "status", "priority",
+                    "assignee", "created_at", "updated_at"
                 ])
 
-            output.seek(0)
+                for task in tasks:
+                    writer.writerow([
+                        task.id,
+                        task.title,
+                        task.status,
+                        task.priority,
+                        task.assignee or "",
+                        task.created_at.isoformat() if task.created_at else "",
+                        task.updated_at.isoformat() if task.updated_at else ""
+                    ])
 
-            # Возвращаем байты CSV‑данных
-            return output.getvalue()
+                text_wrapper.flush()
+                output.seek(0)
+
+                # Возвращаем байты CSV‑данных
+                return output.getvalue()
+            except Exception as e:
+                logger.error(f"Error generating CSV: {e}")
+                raise
