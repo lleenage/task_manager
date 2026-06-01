@@ -78,7 +78,7 @@ class TaskSchema(BaseTask):
 class TaskFilters(BaseModel):
     """Фильтры для получения задач - межслойная DTO."""
 
-    limit: int
+    limit: Optional[int] = None
     offset: int
     search: Optional[str] = None
     status: Optional[TaskStatus] = None
