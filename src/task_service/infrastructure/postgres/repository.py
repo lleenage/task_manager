@@ -1,7 +1,8 @@
+import asyncio
 from datetime import datetime
-from typing import Type
+from typing import Dict, List, Tuple, Type
 
-from sqlalchemy import and_, delete, func, insert, or_, select, update
+from sqlalchemy import and_, delete, func, insert, or_, select, update, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from task_service.core.exceptions.tasks import TaskNotFoundException
@@ -10,7 +11,7 @@ from task_service.infrastructure.postgres.models import Task, Comment
 from task_service.schemas.task import CreateTask, TaskFilters, TaskSchema, UpdateTask
 from task_service.schemas.comment import CommentCreate, CommentResponse
 from task_service.core.exceptions.comments import CommentsNotFoundException
-
+from task_service.schemas.statistics import TaskStatistics
 
 logger = get_logger(__name__)
 
@@ -65,6 +66,115 @@ class CommentRepository:
         except Exception as e:
             raise CommentsNotFoundException("Комментариев нет или они не найдены.")
         
+        
+class TaskStatisticsRepository:
+    """Репозиторий для работы со статиcтикой задач."""
+
+    _tasks_collection: Type[Task] = Task
+
+
+    @log(logger)
+    async def get_total_tasks(
+        self,
+        session: AsyncSession,
+    ) -> int:
+        try:
+            query = select(func.count(self._tasks_collection.id))
+            total = await session.scalar(query)
+
+            return total or 0
+        except Exception as e:
+            logger.error(f"Error fetching 'total_tasks' from database: {e}")
+            raise
+
+    
+    @log(logger)
+    async def get_by_status(
+        self,
+        session: AsyncSession,
+    ) -> Dict[str, int]:
+        try:
+            query = (
+                select(
+                    self._tasks_collection.status,
+                    func.count(self._tasks_collection.id)
+                )
+                .group_by(self._tasks_collection.status)
+            )
+
+            result = await session.execute(query)
+
+            rows: List[Tuple[str, int]] = result.all()
+            return dict(rows)
+        except Exception as e:
+            logger.error(f"Error fetching 'by_status' from database: {e}")
+            raise
+    
+    @log(logger)
+    async def get_by_priority(
+        self,
+        session: AsyncSession,
+    ) -> Dict[str, int]:
+        try:
+            query = (
+                select(
+                    self._tasks_collection.priority,
+                    func.count(self._tasks_collection.id)
+                )
+                .group_by(self._tasks_collection.priority)
+            )
+
+            result = await session.execute(query)
+
+            rows: List[Tuple[str, int]] = result.all()
+            return dict(rows)
+        except Exception as e:
+            logger.error(f"Error fetching 'by_priority' from database: {e}")
+            raise
+    
+    @log(logger)
+    async def get_by_assignee(
+        self,
+        session: AsyncSession,
+    ) -> Dict[str, int]:
+        try:
+            query = (
+                select(
+                    self._tasks_collection.assignee,
+                    func.count(self._tasks_collection.id)
+                )
+                .group_by(self._tasks_collection.assignee)
+            )
+
+            result = await session.execute(query)
+
+            rows: List[Tuple[str, int]] = result.all()
+            return dict(rows)
+        except Exception as e:
+            logger.error(f"Error fetching 'by_assignee' from database: {e}")
+            raise
+    
+    @log(logger)
+    async def get_tasks_statistics(
+        self,
+        session: AsyncSession,
+    ) -> TaskStatistics:
+        try:
+            total_tasks = await self.get_total_tasks(session)
+            by_status = await self.get_by_status(session)
+            by_priority = await self.get_by_priority(session)
+            by_assignee = await self.get_by_assignee(session)
+            
+            return TaskStatistics(
+                total_tasks=total_tasks,
+                by_status=by_status,
+                by_priority=by_priority,
+                by_assignee=by_assignee
+            )
+        except Exception as e:
+            logger.error(f"Error fetching statistics from database: {e}")
+            raise
+
 
 class TaskRepository:
     """Репозиторий для работы с задачами."""

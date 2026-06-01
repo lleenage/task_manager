@@ -19,6 +19,8 @@ from task_service.schemas.api.tasks import (
 )
 from task_service.schemas.auth import AccessTokenData
 from task_service.schemas.task import CreateTask, TaskFilters, UpdateTask
+from task_service.infrastructure.redis.cache_invalidator import CacheInvalidator
+
 
 logger = get_logger(__name__)
 
@@ -71,17 +73,21 @@ async def get_task(
 @inject
 @log(logger)
 async def create_task(
+    cache_invalidator: FromDishka[CacheInvalidator],
     use_case: FromDishka[CreateTaskUseCase],
     payload: CreateTaskRequestPayload,
     current_user: AccessTokenData = Depends(get_current_user),
 ) -> TaskResponse:
     """Создать новую задачу."""
     try:
-        return TaskResponse.model_validate(
-            await use_case.execute(
+        create_task = await use_case.execute(
                 task=CreateTask(created_by=current_user.username, **payload.model_dump()),
             )
-        )
+        
+        await cache_invalidator.invalidate_task_statistics()
+
+        return TaskResponse.model_validate(create_task)
+    
     except Exception as e:
         logger.error(f"Error creating task: {e}")
         raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
@@ -94,6 +100,7 @@ async def create_task(
 @inject
 @log(logger)
 async def update_task(
+    cache_invalidator: FromDishka[CacheInvalidator],
     payload: UpdateTaskRequestPayload,
     task_id: int,
     use_case: FromDishka[UpdateTaskUseCase],
@@ -101,13 +108,16 @@ async def update_task(
 ) -> TaskResponse:
     """Обновить задачу."""
     try:
-        return TaskResponse.model_validate(
-            await use_case.execute(
+        update_task = await use_case.execute(
                 task=UpdateTask.model_validate(payload.model_dump(exclude_unset=True)),
                 task_id=task_id,
                 updated_by=current_user.username,
             )
-        )
+        
+        await cache_invalidator.invalidate_task_statistics()
+
+        return TaskResponse.model_validate(update_task)
+    
     except TaskNotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
 
@@ -119,11 +129,15 @@ async def update_task(
 @inject
 @log(logger)
 async def delete_task(
+    cache_invalidator: FromDishka[CacheInvalidator],
     task_id: int,
     use_case: FromDishka[DeleteTaskUseCase],
 ) -> None:
     """Удалить задачу по ID."""
     try:
         await use_case.execute(task_id=task_id)
+
+        await cache_invalidator.invalidate_task_statistics()
+        
     except TaskNotFoundException as e:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))

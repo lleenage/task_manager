@@ -8,6 +8,7 @@ from task_service.api.health_check.health_check_router import health_check_route
 from task_service.api.metrics import metrics_router
 from task_service.api.tasks import tasks_router
 from task_service.api.comments import comments_router
+from task_service.api.statistics import task_statistics_router
 from task_service.core.config import settings
 from task_service.core.providers.setup import container
 from task_service.domain.metrics.registry_metrics import setup_metrics
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     )
 
     # Роутеры
+    app.include_router(task_statistics_router, prefix="/api/v1", tags=["Task Statistics"])
     app.include_router(tasks_router, prefix="/api/v1", tags=["Tasks"])
     app.include_router(comments_router, prefix="/api/v1", tags=["Comments"])
     app.include_router(health_check_router)

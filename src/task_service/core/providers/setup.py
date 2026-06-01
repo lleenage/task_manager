@@ -13,10 +13,12 @@ from task_service.domain.use_cases.update_task import UpdateTaskUseCase
 from task_service.domain.use_cases.create_comment import CreateCommentUseCase
 from task_service.domain.use_cases.get_task_comment import GetCommentByTaskUseCase
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository, CommentRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, CommentRepository, TaskStatisticsRepository
+from task_service.domain.use_cases.get_task_statistics import GetTaskStatisticsUseCase
 from task_service.infrastructure.rabbitmq.broker import broker
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
+from task_service.infrastructure.redis.cache_invalidator import CacheInvalidator
 from task_service.infrastructure.kafka.publisher import KafkaPublisher
 
 
@@ -45,6 +47,14 @@ class InfrastructureProvider(Provider):
         await redis.aclose()
 
     @provide
+    async def get_redis_repository(self) -> RedisRepository:
+        return RedisRepository()
+
+    @provide
+    def get_cache_invalidator(self, cache: RedisRepository) -> CacheInvalidator:
+        return CacheInvalidator(cache)
+
+    @provide
     async def get_kafka_publisher(self) -> AsyncIterator[KafkaPublisher]:
         publisher = KafkaPublisher(
             bootstrap_servers=settings.KAFKA_BOOTSTRAP_SERVERS,
@@ -70,6 +80,10 @@ class RepositoryProvider(Provider):
     @provide
     def get_redis_repository(self) -> RedisRepository:
         return RedisRepository()
+    
+    @provide
+    def get_task_statistics_repository(self) -> TaskStatisticsRepository:
+        return TaskStatisticsRepository()
 
 
 class ServiceProvider(Provider):
@@ -155,6 +169,15 @@ class MetricsProvider(Provider):
         repository: TaskRepository,
     ) -> GetTasksMetricsUseCase:
         return GetTasksMetricsUseCase(database, repository)
+    
+    @provide
+    def get_get_task_statistics(
+        self,
+        database: Database,
+        repository: TaskStatisticsRepository,
+        cache: RedisRepository,
+    ) -> GetTaskStatisticsUseCase:
+        return GetTaskStatisticsUseCase(database, repository, cache)
 
 
 container = make_async_container(
