@@ -20,9 +20,9 @@ class WorkerSettings:
         cron(
             escalate_old_pending_tasks,
             name="escalate_old_pending_tasks",
-            second=30
-            # hour=9,
-            # minute=0,
-            # second=0,
+            # second=30
+            hour=9,
+            minute=0,
+            second=0,
         ),
     ]
