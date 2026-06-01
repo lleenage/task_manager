@@ -14,6 +14,7 @@ from task_service.schemas.api.pagination import Pagination
 from task_service.schemas.api.tasks import (
     CreateTaskRequestPayload,
     TaskResponse,
+    TasksResponse,
     TasksRequest,
     UpdateTaskRequestPayload,
 )
@@ -27,14 +28,14 @@ tasks_router = APIRouter(prefix="/tasks")
 
 @tasks_router.get(
     "",
-    response_model=Pagination[TaskResponse],
+    response_model=Pagination[TasksResponse],
 )
 @inject
 @log(logger)
 async def get_all_tasks(
     use_case: FromDishka[GetTasksUseCase],
     request: TasksRequest = Depends(),
-) -> Pagination[TaskResponse]:
+) -> Pagination[TasksResponse]:
     """Получить список задач с фильтрацией и пагинацией."""
     try:
         records, total = await use_case.execute(

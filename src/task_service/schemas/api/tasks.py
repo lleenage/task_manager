@@ -49,7 +49,7 @@ class UpdateTaskRequestPayload(BaseModel):
 
 
 class TaskResponse(BaseModel):
-    """Ответ с данными задачи."""
+    """Ответ с данными при поиске одной задачи."""
 
     id: int
     title: str
@@ -66,4 +66,8 @@ class TaskResponse(BaseModel):
         from_attributes = True
 
 
+class TasksResponse(TaskResponse):
+    """Ответ с данными при поиске множества задач с фильтрацией."""
 
+    relevance_score: Optional[float] = None  # балл релевантности
+    search_highlight: Optional[str] = None  # текст с выделением

@@ -37,21 +37,53 @@ class TaskRepository:
     ) -> tuple[list[TaskSchema], int]:
         query_filters = self._build_filters(filters)
 
-        query = (
-            select(self._tasks_collection)
-            .where(and_(*query_filters))
-            .limit(filters.limit)
-            .offset(filters.offset)
-            .order_by(self._tasks_collection.created_at.desc())
-        )
+        base_query = select(self._tasks_collection).where(and_(*query_filters))
 
-        db_rows = await session.scalars(query)
+        # Если есть поиск, добавляем сортировку по релевантности и выделение
+        if filters.search:
+            ts_query = func.plainto_tsquery('russian', filters.search)
+            ts_vector = func.to_tsvector(
+                'russian',
+                self._tasks_collection.title + ' ' + self._tasks_collection.description
+            )
+
+            # Добавляем вычисляемые поля
+            query = base_query.add_columns(
+                func.ts_rank(ts_vector, ts_query).label('relevance_score'),
+                func.ts_headline(
+                    'russian',
+                    self._tasks_collection.title + ' ' + self._tasks_collection.description,
+                    ts_query,
+                    options='MaxWords=10, MinWords=3, ShortWord=3, HighlightAll=FALSE, MaxFragments=3'
+                ).label('search_highlight')
+            ).order_by(func.ts_rank(ts_vector, ts_query).desc())
+        else:
+            # Без поиска просто выбираем поля и сортируем по created_at
+            query = base_query.order_by(self._tasks_collection.created_at.desc())
+
+        query = query.limit(filters.limit).offset(filters.offset)
+        result = await session.execute(query)
+        rows = result.fetchall()
 
         count_query = select(func.count(self._tasks_collection.id.distinct())).where(and_(*query_filters))
         total = await session.scalar(count_query)
 
-        #list comprehension
-        return [TaskSchema.model_validate(obj=obj) for obj in db_rows.all()], total or 0
+        task_list = []
+        for row in rows:
+            task_obj = row[0]
+            task_data = task_obj.__dict__
+
+            task = TaskSchema.model_validate(task_data)
+
+            # Заполняем поля релевантности и выделения, если они есть
+            if filters.search and len(row) > 1:
+                task.relevance_score = row[1]  # relevance_score
+                if len(row) > 2:
+                    task.search_highlight = row[2]  # search_highlight
+            
+            task_list.append(task)
+
+        return task_list, total or 0
 
     @log(logger)
     async def create_task(
@@ -106,18 +138,21 @@ class TaskRepository:
 
         await session.flush()
 
+    def _build_fulltext_filter(self, search_query: str):
+        """Построить фильтр полнотекстового поиска."""
+        ts_query = func.plainto_tsquery('russian', search_query)
+        ts_vector = func.to_tsvector(
+            'russian',
+            self._tasks_collection.title + ' ' + self._tasks_collection.description
+        )
+        return ts_vector.op('@@')(ts_query)
+
     def _build_filters(self, filters: TaskFilters) -> list:
         """Построить фильтры для запроса."""
         filters_list = []
 
         if filters.search:
-            search_pattern = f"%{filters.search}%"
-            filters_list.append(
-                or_(
-                    self._tasks_collection.title.ilike(search_pattern),
-                    self._tasks_collection.description.ilike(search_pattern),
-                )
-            )
+            filters_list.append(self._build_fulltext_filter(filters.search))
 
         if filters.status:
             filters_list.append(self._tasks_collection.status == filters.status)
