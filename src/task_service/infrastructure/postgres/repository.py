@@ -239,6 +239,25 @@ class TaskRepository:
         values = task.model_dump(exclude_unset=True, exclude_none=True)
         values["updated_at"] = datetime.utcnow()
 
+        db_old_data = (
+            select(self._tasks_collection.status, self._tasks_collection.priority)
+            .where(self._tasks_collection.id == task_id)
+        )
+        
+        result = await session.execute(db_old_data)
+        old_status, old_priority = result.first() or (None, None)
+
+        should_update_status_timestamp = False
+
+        if "status" in values and old_status is not None and old_status != values["status"]:
+            should_update_status_timestamp = True
+
+        if "priority" in values and old_priority is not None and old_priority != values["priority"]:
+            should_update_status_timestamp = True
+
+        if should_update_status_timestamp:
+            values["status_updated_at"] = datetime.utcnow()
+            
         query = (
             update(self._tasks_collection)
             .where(self._tasks_collection.id == task_id)
@@ -254,6 +273,20 @@ class TaskRepository:
         await session.flush()
 
         return TaskSchema.model_validate(result)
+    
+    @log(logger)
+    async def get_old_pending_status(
+        self,
+        session: AsyncSession,
+        max_day: datetime,
+    ) -> list[TaskSchema] | None:
+        query = select(self._tasks_collection).where(
+            (self._tasks_collection.status == "pending") &
+            (self._tasks_collection.status_updated_at < max_day)
+        )
+
+        result = await session.scalars(query)
+        return [TaskSchema.model_validate(obj=obj) for obj in result.all()]
 
     @log(logger)
     async def delete_task(

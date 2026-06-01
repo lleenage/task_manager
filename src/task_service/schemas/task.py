@@ -12,6 +12,7 @@ class TaskStatus(str, Enum):
     IN_PROGRESS = "in_progress"
     DONE = "done"
     CANCELLED = "cancelled"
+    PENDING = "pending"
 
 
 class TaskPriority(str, Enum):
@@ -31,6 +32,7 @@ class TaskEventType(str, Enum):
     DELETED = "deleted"
     STATUS_CHANGED = "status_changed"
     ASSIGNED = "assigned"
+    PRIORITY_ESCALATED = "priority_escalated" 
 
 
 class BaseTask(BaseModel):
@@ -58,12 +60,14 @@ class UpdateTask(BaseTask):
     title: Optional[str] = None
     status: Optional[TaskStatus] = None
     priority: Optional[TaskPriority] = None
+    updated_by: Optional[str] = None
 
 
 class TaskSchema(BaseTask):
     """Схема задачи из БД."""
 
     id: int
+    status_updated_at: datetime
     created_by: str
     created_at: datetime
     updated_at: datetime

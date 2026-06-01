@@ -10,7 +10,6 @@ class Task(Base):
     __tablename__ = "tasks"
     __table_args__ = {"schema": "task_service"}
 
-
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     title: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -18,6 +17,10 @@ class Task(Base):
         String(50),
         default="todo",
         server_default="todo",
+    )
+    status_updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False),
+        server_default=func.timezone("UTC", func.current_timestamp()),
     )
     priority: Mapped[str] = mapped_column(
         String(50),
