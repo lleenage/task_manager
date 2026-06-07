@@ -1,3 +1,6 @@
+from sqlalchemy.exc import IntegrityError
+from fastapi import HTTPException
+
 from task_service.core.logger import get_logger, log
 from task_service.infrastructure.postgres.database import Database
 from task_service.infrastructure.postgres.repository import TaskRepository, TaskHistoryRepository
@@ -37,8 +40,9 @@ class CreateTaskUseCase:
     @log(logger)
     async def execute(self, task: CreateTask) -> TaskSchema:
         """Создать задачу и отправить уведомление."""
-        async with self._database.session() as session:
-            created_task = await self._repository.create_task(session, task)
+        try:
+            async with self._database.session() as session:
+                created_task = await self._repository.create_task(session, task)
 
             await self._history_repo.create_task_history(
                 session,
@@ -49,24 +53,30 @@ class CreateTaskUseCase:
                 change_type=ChangeType.CREATED
             )
 
-        # Сохраняем в кэш
-        await self._cache.set_task(created_task)
- 
-        # Отправляем уведомление в RabbitMQ (для нотификаций)
-        notification = TaskNotificationMessage(
-            task_id=created_task.id,
-            event_type=TaskEventType.CREATED,
-            task_title=created_task.title,
-            task_description=created_task.description,
-            assignee=created_task.assignee,
-            status=created_task.status,
-            priority=created_task.priority,
-            created_by=created_task.created_by,
-        )
-        await self._publisher.publish_task_notification(notification)
+            # Сохраняем в кэш
+            await self._cache.set_task(created_task)
+    
+            # Отправляем уведомление в RabbitMQ (для нотификаций)
+            notification = TaskNotificationMessage(
+                task_id=created_task.id,
+                event_type=TaskEventType.CREATED,
+                task_title=created_task.title,
+                task_description=created_task.description,
+                assignees=created_task.assignees,
+                status=created_task.status,
+                priority=created_task.priority,
+                created_by=created_task.created_by,
+            )
+            await self._publisher.publish_task_notification(notification)
 
-        # Отправляем событие в Kafka (для аналитики)
-        await self._kafka_publisher.publish_task_event(created_task, TaskEventType.CREATED)
+            # Отправляем событие в Kafka (для аналитики)
+            await self._kafka_publisher.publish_task_event(created_task, TaskEventType.CREATED)
 
-        logger.info(f"Task created: id={created_task.id}, title={created_task.title}")
-        return created_task
+            logger.info(f"Task created: id={created_task.id}, title={created_task.title}")
+            return created_task
+        except IntegrityError as e:
+            logger.error(f"Integrity error creating task: {e}")
+            raise HTTPException(status_code=400, detail="Duplicate assignees or invalid data")
+        except Exception as e:
+            logger.error(f"Unexpected error creating task: {e}")
+            raise HTTPException(status_code=500, detail="Internal server error")

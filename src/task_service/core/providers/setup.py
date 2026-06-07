@@ -14,7 +14,7 @@ from task_service.domain.use_cases.create_comment import CreateCommentUseCase
 from task_service.domain.use_cases.get_task_comment import GetCommentByTaskUseCase
 from task_service.domain.use_cases.export_tasks_to_csv import ExportTasksToCSVUseCase
 from task_service.infrastructure.postgres.database import Database
-from task_service.infrastructure.postgres.repository import TaskRepository, TaskHistoryRepository, CommentRepository, TaskStatisticsRepository
+from task_service.infrastructure.postgres.repository import TaskRepository, TaskAssigneeRepository, TaskHistoryRepository, CommentRepository, TaskStatisticsRepository
 from task_service.domain.use_cases.get_task_statistics import GetTaskStatisticsUseCase
 from task_service.domain.use_cases.get_task_history import GetTaskHistoryUseCase
 from task_service.infrastructure.rabbitmq.broker import broker
@@ -78,6 +78,10 @@ class RepositoryProvider(Provider):
     @provide
     def get_task_history_repository(self) -> TaskHistoryRepository:
         return TaskHistoryRepository()
+    
+    @provide
+    def get_task_assignee_repository(self) -> TaskAssigneeRepository:
+        return TaskAssigneeRepository()
 
     @provide
     def get_task_repository(self) -> TaskRepository:

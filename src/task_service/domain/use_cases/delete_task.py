@@ -42,6 +42,8 @@ class DeleteTaskUseCase:
                 change_type=ChangeType.DELETED
             )
 
+            # await self._assignee_repository.delete_by_task_id(session, task_id)
+            
             # await self._repository.delete_task(session, task_id)
 
         # Удаляем из кэша
