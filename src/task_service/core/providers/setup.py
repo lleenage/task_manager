@@ -13,6 +13,7 @@ from task_service.domain.use_cases.update_task import UpdateTaskUseCase
 from task_service.domain.use_cases.create_comment import CreateCommentUseCase
 from task_service.domain.use_cases.get_task_comment import GetCommentByTaskUseCase
 from task_service.domain.use_cases.export_tasks_to_csv import ExportTasksToCSVUseCase
+from task_service.domain.use_cases.check_rate_limit import CheckRateLimitUseCase
 from task_service.infrastructure.postgres.database import Database
 from task_service.infrastructure.postgres.repository import TaskRepository, TaskAssigneeRepository, TaskHistoryRepository, CommentRepository, TaskStatisticsRepository
 from task_service.domain.use_cases.get_task_statistics import GetTaskStatisticsUseCase
@@ -142,6 +143,13 @@ class UseCaseProvider(Provider):
         repository: TaskHistoryRepository,
     ) -> GetTaskHistoryUseCase:
         return GetTaskHistoryUseCase(database, repository)
+    
+    @provide
+    def get_check_rate_limit(
+        self,
+        redis_repository: RedisRepository
+    ) -> CheckRateLimitUseCase:
+        return CheckRateLimitUseCase(redis_repository)
 
     @provide
     def get_create_task(

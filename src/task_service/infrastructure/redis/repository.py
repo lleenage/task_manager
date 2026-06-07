@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 from pydantic import ValidationError
@@ -103,3 +104,72 @@ class RedisRepository:
     async def ping(self) -> Any:
         """Проверить соединение с Redis."""
         return await self._redis.ping()
+    
+    async def is_rate_limited(self, client_ip: str, limit: int, window_seconds: int) -> dict:
+        """Проверяет, превышен ли лимит запросов для IP."""
+        key = f"rate_limit:{client_ip}"
+
+        try:
+            pipe = self._redis.pipeline()
+            pipe.get(key)
+            pipe.ttl(key)
+            results = await pipe.execute()
+
+            current_count_str, ttl = results
+
+            if current_count_str is None:
+                await self._redis.setex(key, window_seconds, 1)
+                return {
+                    "is_limited": False,
+                    "remaining": limit - 1,
+                    "reset_in": window_seconds
+                }
+
+            try:
+                current_count = int(current_count_str)
+            except (ValueError, TypeError):
+                await self._redis.delete(key)
+                await self._redis.setex(key, window_seconds, 1)
+                return {
+                    "is_limited": False,
+                    "remaining": limit - 1,
+                    "reset_in": window_seconds
+                }
+
+            if current_count >= limit:
+                # Превышен лимит — используем актуальный TTL
+                if ttl <= 0:
+                    reset_in = 1  # Минимум 1 секунда
+                else:
+                    reset_in = ttl
+                return {
+                    "is_limited": True,
+                    "remaining": 0,
+                    "reset_in": reset_in
+                }
+
+            # Увеличиваем счётчик БЕЗ сброса TTL — TTL обновляется автоматически
+            new_count = await self._redis.incr(key)
+            remaining = max(0, limit - new_count)
+
+            # Получаем актуальное TTL после инкремента
+            current_ttl = await self._redis.ttl(key)
+            if current_ttl <= 0:
+                reset_in = 1
+            else:
+                reset_in = current_ttl
+
+            return {
+                "is_limited": False,
+                "remaining": remaining,
+                "reset_in": reset_in,
+                "current_count": new_count,
+                "limit": limit
+            }
+        except Exception as e:
+            logger.error(f"Ошибка в is_rate_limited для IP {client_ip}: {e}")
+            return {
+                "is_limited": False,
+                "remaining": limit,
+                "reset_in": window_seconds
+            }
