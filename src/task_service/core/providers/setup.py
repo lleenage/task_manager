@@ -10,6 +10,7 @@ from task_service.domain.use_cases.create_task import CreateTaskUseCase
 from task_service.domain.use_cases.delete_task import DeleteTaskUseCase
 from task_service.domain.use_cases.get_tasks import GetTasksUseCase
 from task_service.domain.use_cases.update_task import UpdateTaskUseCase
+from task_service.domain.use_cases.check_rate_limit import CheckRateLimitUseCase
 from task_service.infrastructure.postgres.database import Database
 from task_service.infrastructure.postgres.repository import TaskRepository
 from task_service.infrastructure.rabbitmq.broker import broker
@@ -76,6 +77,13 @@ class ServiceProvider(Provider):
 
 class UseCaseProvider(Provider):
     scope = Scope.REQUEST
+
+    @provide
+    def get_check_rate_limit(
+        self,
+        redis_repository: RedisRepository
+    ) -> CheckRateLimitUseCase:
+        return CheckRateLimitUseCase(redis_repository)
 
     @provide
     def get_create_task(

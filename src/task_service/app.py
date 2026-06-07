@@ -7,11 +7,13 @@ from starlette.middleware.cors import CORSMiddleware
 from task_service.api.health_check.health_check_router import health_check_router
 from task_service.api.metrics import metrics_router
 from task_service.api.tasks import tasks_router
+from task_service.api.middleware.status_router import status_router
+from task_service.api.middleware.rate_limit import RateLimitMiddleware
 from task_service.core.config import settings
 from task_service.core.providers.setup import container
 from task_service.domain.metrics.registry_metrics import setup_metrics
 from task_service.infrastructure.rabbitmq.broker import broker
-
+from task_service.infrastructure.redis.repository import RedisRepository
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -45,11 +47,20 @@ def create_app() -> FastAPI:
 
     # Роутеры
     app.include_router(tasks_router, prefix="/api/v1", tags=["Tasks"])
+    app.include_router(status_router, prefix="/api/v1", tags=["Rate Limit"])
     app.include_router(health_check_router)
     app.include_router(metrics_router)
 
     # DI контейнер
     setup_dishka(container, app)
+
+    # Rate Limit middleware
+    app.add_middleware(
+        RateLimitMiddleware,
+        redis_repo=RedisRepository(),
+        requests_per_minute=100,
+        window_seconds=60
+    )
 
     # Метрики
     setup_metrics(app)
