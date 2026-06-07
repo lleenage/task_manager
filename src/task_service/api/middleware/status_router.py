@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Request, Depends
-from task_service.infrastructure.redis.repository import RedisRepository
-from task_service.schemas.api.rate_limit import RateLimitStatusResponse
+from dishka import FromDishka
+from fastapi import APIRouter, Request, HTTPException
+from starlette import status
 
+from task_service.schemas.api.rate_limit import RateLimitStatusResponse
+from task_service.domain.use_cases.check_rate_limit import CheckRateLimitUseCase
 
 status_router = APIRouter(prefix="/rate-limit")
 
@@ -13,15 +15,14 @@ status_router = APIRouter(prefix="/rate-limit")
 )
 async def rate_limit_status(
     request: Request,
-    redis_repo: RedisRepository = Depends()
-) -> RateLimitStatusResponse:
+    use_case: FromDishka[CheckRateLimitUseCase],
+) -> RateLimitStatusResponse: 
     client_ip = request.client.host
-    limit_info = await redis_repo.is_rate_limited(client_ip, 100, 60)
-
-    return RateLimitStatusResponse(
-        ip=client_ip,
-        requests_remaining=limit_info["remaining"],
-        limit=100,
-        reset_in_seconds=limit_info["reset_in"],
-        is_limited=limit_info["is_limited"]
-    )
+    try:
+        return await use_case.execute(
+            client_ip=client_ip,
+            limit=100,
+            window_seconds=60
+        )
+    except Exception as e:
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
