@@ -16,6 +16,7 @@ from task_service.schemas.api.pagination import Pagination
 from task_service.schemas.api.tasks import (
     CreateTaskRequestPayload,
     TaskResponse,
+    TasksResponse,
     TasksRequest,
     UpdateTaskRequestPayload,
 )
@@ -31,7 +32,7 @@ tasks_router = APIRouter(prefix="/tasks")
 
 @tasks_router.get(
     "",
-    response_model=Pagination[TaskResponse],
+    response_model=Pagination[TasksResponse],
 )
 @inject
 @log(logger)

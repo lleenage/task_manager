@@ -70,6 +70,8 @@ class TaskSchema(BaseTask):
     created_by: str
     created_at: datetime
     updated_at: datetime
+    relevance_score: Optional[float] = None  # балл релевантности
+    search_highlight: Optional[str] = None  # текст с выделением
 
 
 # ======== Межслойные DTO (Filters) ========
