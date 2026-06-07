@@ -1,7 +1,7 @@
 """empty message
 
-Revision ID: c057fe427ccf
-Revises: 001
+Revision ID: 004
+Revises: 003
 Create Date: 2026-05-26 12:25:17.781677
 
 """
@@ -9,11 +9,12 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
-revision: str = '003'
-down_revision: Union[str, None] = '001'
+revision: str = '004'
+down_revision: Union[str, None] = '003'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -26,7 +27,7 @@ def upgrade() -> None:
     sa.Column('task_id', sa.Integer(), nullable=False),
     sa.Column('changed_by', sa.String(length=255), nullable=False),
     sa.Column('change_type', sa.String(length=50), nullable=False),
-    sa.Column('changes', sa.JSON(), nullable=False),
+    sa.Column('changes', postgresql.JSONB(astext_type=sa.Text()), nullable=False),
     sa.Column('changed_at', sa.DateTime(), server_default=sa.text("timezone('UTC', CURRENT_TIMESTAMP)"), nullable=False),
     sa.ForeignKeyConstraint(['task_id'], ['task_service.tasks.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),

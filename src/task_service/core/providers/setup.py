@@ -74,6 +74,8 @@ class RepositoryProvider(Provider):
     @provide
     def get_comment_repository(self) -> CommentRepository:
         return CommentRepository()
+    
+    @provide
     def get_task_history_repository(self) -> TaskHistoryRepository:
         return TaskHistoryRepository()
 
@@ -128,6 +130,8 @@ class UseCaseProvider(Provider):
         repository: TaskRepository,
     ) -> ExportTasksToCSVUseCase:
         return ExportTasksToCSVUseCase(database, repository)
+    
+    @provide
     def get_get_task_history(
         self,
         database: Database,

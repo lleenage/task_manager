@@ -1,6 +1,6 @@
 """add status_updated_at to task
 
-Revision ID: 8554b75532d1
+Revision ID: 003
 Revises: 002
 Create Date: 2026-05-21 14:42:46.328191
 
