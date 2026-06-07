@@ -1,6 +1,5 @@
 from dishka import FromDishka
-from fastapi import APIRouter, Request, HTTPException
-from starlette import status
+from fastapi import APIRouter, Request, Depends
 
 from task_service.schemas.api.rate_limit import RateLimitStatusResponse
 from task_service.domain.use_cases.check_rate_limit import CheckRateLimitUseCase
@@ -15,14 +14,13 @@ status_router = APIRouter(prefix="/rate-limit")
 )
 async def rate_limit_status(
     request: Request,
-    use_case: FromDishka[CheckRateLimitUseCase],
+    use_case: CheckRateLimitUseCase = Depends(FromDishka[CheckRateLimitUseCase])
 ) -> RateLimitStatusResponse: 
     client_ip = request.client.host
-    try:
-        return await use_case.execute(
-            client_ip=client_ip,
-            limit=100,
-            window_seconds=60
-        )
-    except Exception as e:
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e))
+
+    LIMIT = 100
+    WINDOW = 60
+
+    result = await use_case.execute(client_ip, LIMIT, WINDOW)
+
+    return RateLimitStatusResponse(**result)
