@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import DateTime, String, Text, func,  ForeignKey
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from task_service.infrastructure.postgres.base import Base
@@ -43,6 +44,11 @@ class Task(Base):
     comments: Mapped[list["Comment"]] = relationship(
         "Comment", back_populates="task", cascade="all, delete-orphan"
     )
+    history: Mapped[list["TaskHistory"]] = relationship(
+        back_populates="task",
+        cascade="all, delete-orphan"
+    )
+    
 
 class Comment(Base):
     __tablename__ = "comments"
@@ -66,3 +72,24 @@ class Comment(Base):
     )
 
     task: Mapped[Task] = relationship("Task", back_populates = "comments")
+    
+    
+class TaskHistory(Base):
+    __tablename__ = "task_history"
+    __table_args__ = {"schema": "task_service"}
+
+    id : Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("task_service.tasks.id"),
+        nullable=False
+    )
+    changed_by: Mapped[str] = mapped_column(String(255), nullable=False)
+    change_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    changes: Mapped[dict[dict]] = mapped_column(JSONB, nullable=False)
+    changed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False),
+        nullable=False,
+        server_default=func.timezone("UTC", func.current_timestamp()),
+    )
+
+    task: Mapped[Task] = relationship("Task", back_populates = "history")
