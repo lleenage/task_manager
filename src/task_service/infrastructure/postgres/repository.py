@@ -204,7 +204,7 @@ class TaskStatisticsRepository:
     """Репозиторий для работы со статиcтикой задач."""
 
     _tasks_collection: Type[Task] = Task
-
+    _assignee_collection: Type[TaskAssignee] = TaskAssignee
 
     @log(logger)
     async def get_total_tasks(
@@ -273,10 +273,13 @@ class TaskStatisticsRepository:
         try:
             query = (
                 select(
-                    self._tasks_collection.assignee,
-                    func.count(self._tasks_collection.id)
+                    self._assignee_collection.assignee_email,
+                    func.count(self._tasks_collection.id).label("count")
+                ).join(
+                    self._tasks_collection,
+                    self._assignee_collection.task_id == self._tasks_collection.id
                 )
-                .group_by(self._tasks_collection.assignee)
+                .group_by(self._assignee_collection.assignee_email)
             )
 
             result = await session.execute(query)
@@ -296,13 +299,13 @@ class TaskStatisticsRepository:
             total_tasks = await self.get_total_tasks(session)
             by_status = await self.get_by_status(session)
             by_priority = await self.get_by_priority(session)
-            by_assignee = await self.get_by_assignee(session)
+            by_assignees = await self.get_by_assignee(session)
             
             return TaskStatistics(
                 total_tasks=total_tasks,
                 by_status=by_status,
                 by_priority=by_priority,
-                by_assignee=by_assignee
+                by_assignee=by_assignees
             )
         except Exception as e:
             logger.error(f"Error fetching statistics from database: {e}")
@@ -374,7 +377,10 @@ class TaskRepository:
         if not db_row:
             raise TaskNotFoundException(task_id)
         
-        assignees_list = await self._assignee_repository.get_assignees_by_task_id(session, task_id)
+        assignees_list = [
+            assignee.assignee_email 
+            for assignee in getattr(db_row, 'assignees_rel', [])
+        ]
 
         task_data = db_row.__dict__.copy()
         task_data["assignees"] = assignees_list
@@ -408,8 +414,11 @@ class TaskRepository:
 
         tasks = []
         for db_task in db_rows:
-            assignees_list = await self._assignee_repository.get_assignees_by_task_id(session, db_task.id)
-
+            assignees_list = [
+                assignee.assignee_email 
+                for assignee in getattr(db_task, 'assignees_rel', [])
+            ]
+            
             task_data = db_task.__dict__.copy()
             task_data["assignees"] = assignees_list
 

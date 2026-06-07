@@ -51,7 +51,7 @@ class ExportTasksToCSVUseCase:
                         task.title,
                         task.status,
                         task.priority,
-                        task.assignee or "",
+                        task.assignees or [],
                         task.created_at.isoformat() if task.created_at else "",
                         task.updated_at.isoformat() if task.updated_at else ""
                     ])

@@ -21,11 +21,9 @@ async def export_tasks_to_csv(
     use_case: FromDishka[ExportTasksToCSVUseCase],
     status: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
-    assignee: Optional[str] = Query(None),
     created_from: Optional[datetime] = Query(None),
     created_to: Optional[datetime] = Query(None),
     format: str = Query("csv"),
-    # use_case: ExportTasksToCSVUseCase = FromDishka(ExportTasksToCSVUseCase)
 ):
     """
     Экспортировать задачи в CSV с фильтрами.
@@ -40,7 +38,6 @@ async def export_tasks_to_csv(
     filters = TaskFilters(
         status=status,
         priority=priority,
-        assignee=assignee,
         created_at_gte=created_from,
         created_at_lte=created_to,
         limit=None,
