@@ -15,3 +15,14 @@ async def get_current_user(
     В реальном проекте здесь была бы валидация JWT токена.
     """
     return AccessTokenData(username=x_user_name, user_id=x_user_id)
+
+
+async def get_user_name(
+    x_user_name: str = Header(default="anonymous"),
+) -> AccessTokenData:
+    """
+    Получить ID пользователя из заголовков.
+    
+    В реальном проекте здесь была бы валидация JWT токена.
+    """
+    return AccessTokenData(username=x_user_name)
