@@ -376,17 +376,17 @@ class TaskRepository:
         db_row = await session.scalar(query)
         if not db_row:
             raise TaskNotFoundException(task_id)
-        
+
         assignees_list = [
             assignee.assignee_email 
             for assignee in getattr(db_row, 'assignees_rel', [])
         ]
 
-        task_data = db_row.__dict__.copy()
-        task_data["assignees"] = assignees_list
+        task_schema = TaskSchema.model_validate(db_row)
+        task_schema.assignees = assignees_list
         
-        return TaskSchema.model_validate(task_data)    
-
+        return task_schema    
+    
     @log(logger)
     async def get_all_tasks(
         self,
@@ -395,9 +395,14 @@ class TaskRepository:
     ) -> tuple[list[TaskSchema], int]:
         query_filters = self._build_filters(filters)
 
+        count_query = (
+        select(func.count(self._tasks_collection.id.distinct()))
+        .where(and_(*query_filters))
+        )
+        total = await session.scalar(count_query)
+
         base_query = select(self._tasks_collection).where(and_(*query_filters))
 
-        # Если есть поиск, добавляем сортировку по релевантности и выделение
         if filters.search:
             ts_query = func.plainto_tsquery('russian', filters.search)
             ts_vector = func.to_tsvector(
@@ -405,7 +410,7 @@ class TaskRepository:
                 self._tasks_collection.title + ' ' + self._tasks_collection.description
             )
 
-            # Добавляем вычисляемые поля
+            # Добавляем вычисляемые колонки и сортировку
             query = base_query.add_columns(
                 func.ts_rank(ts_vector, ts_query).label('relevance_score'),
                 func.ts_headline(
@@ -415,31 +420,44 @@ class TaskRepository:
                     options='MaxWords=10, MinWords=3, ShortWord=3, HighlightAll=FALSE, MaxFragments=3'
                 ).label('search_highlight')
             ).order_by(func.ts_rank(ts_vector, ts_query).desc())
+
+            query = query.options(selectinload(self._tasks_collection.assignees_rel))
         else:
-            # Без поиска просто выбираем поля и сортируем по created_at
             query = base_query.order_by(self._tasks_collection.created_at.desc())
+            query = query.options(selectinload(self._tasks_collection.assignees_rel))
 
         query = query.limit(filters.limit).offset(filters.offset)
+
         result = await session.execute(query)
         rows = result.fetchall()
 
-        count_query = select(func.count(self._tasks_collection.id.distinct())).where(and_(*query_filters))
-        total = await session.scalar(count_query)
-
         task_list = []
         for row in rows:
-            task_obj = row[0]
-            task_data = task_obj.__dict__
-
-            task = TaskSchema.model_validate(task_data)
-
-            # Заполняем поля релевантности и выделения, если они есть
             if filters.search and len(row) > 1:
-                task.relevance_score = row[1]  # relevance_score
-                if len(row) > 2:
-                    task.search_highlight = row[2]  # search_highlight
+                task_obj = row[0]
+                relevance_score = row[1]
+                search_highlight = row[2] if len(row) > 2 else None
+            else:
+                task_obj = row[0]
+                relevance_score = None
+                search_highlight = None
+
+            task_schema = TaskSchema.model_validate(task_obj)
+
+            assignees_list = [
+                assignee.assignee_email 
+                for assignee in getattr(task_obj, 'assignees_rel', [])
+            ]
             
-            task_list.append(task)
+            task_schema.assignees = assignees_list
+
+            # Добавляем поля поиска, если они были
+            if relevance_score is not None:
+                task_schema.relevance_score = relevance_score
+            if search_highlight is not None:
+                task_schema.search_highlight = search_highlight
+
+            task_list.append(task_schema)
 
         return task_list, total or 0
     
