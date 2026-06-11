@@ -14,6 +14,7 @@ from task_service.schemas.task import (
     TaskSchema,
 )
 from task_service.schemas.task_history import ChangeType
+from task_service.infrastructure.redis.task_event_publisher import TaskEventPublisher
 
 logger = get_logger(__name__)
 
@@ -29,6 +30,7 @@ class CreateTaskUseCase:
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
+        task_event_publisher: TaskEventPublisher,
     ):
         self._database = database
         self._repository = repository
@@ -36,6 +38,7 @@ class CreateTaskUseCase:
         self._publisher = publisher
         self._cache = cache
         self._kafka_publisher = kafka_publisher
+        self._task_event_publisher = task_event_publisher
 
     @log(logger)
     async def execute(self, task: CreateTask) -> TaskSchema:
@@ -71,6 +74,12 @@ class CreateTaskUseCase:
 
             # Отправляем событие в Kafka (для аналитики)
             await self._kafka_publisher.publish_task_event(created_task, TaskEventType.CREATED)
+
+
+            await self._task_event_publisher.publish_created(
+                task.created_by,
+                created_task.model_dump(mode="json")
+            )
 
             logger.info(f"Task created: id={created_task.id}, title={created_task.title}")
             return created_task
