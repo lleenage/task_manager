@@ -1,10 +1,11 @@
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from sqlalchemy.exc import SQLAlchemyError
 from starlette import status
 from pydantic import ValidationError
-
+from redis.asyncio import Redis
+from redis.client import PubSub  
 from task_service.api.depends import get_current_user
 from task_service.core.exceptions.tasks import TaskNotFoundException
 from task_service.core.logger import get_logger, log
@@ -23,12 +24,50 @@ from task_service.schemas.api.tasks import (
 from task_service.schemas.auth import AccessTokenData
 from task_service.schemas.task import CreateTask, TaskFilters, UpdateTask
 from task_service.infrastructure.redis.cache_invalidator import CacheInvalidator
+from task_service.infrastructure.redis.task_event_publisher import TaskEventPublisher
 
 
 logger = get_logger(__name__)
 
 tasks_router = APIRouter(prefix="/tasks")
 
+
+@tasks_router.websocket("/ws/{user_id}")
+@inject
+@log(logger)
+async def websocket_tasks(
+    websocket: WebSocket,
+    user_id: str,
+    redis: FromDishka[Redis]
+):
+    await websocket.accept()
+    logger.info(f"Client connected: {user_id}")
+
+    pubsub: PubSub = redis.pubsub()
+    channel = f"tasks:user:{user_id}"
+
+    try:
+        await pubsub.subscribe(channel)
+        logger.info(f"Subscribed to channel: {channel}")
+
+        while True:
+            # get_message возвращает None, если таймаут (1 сек) и сообщений нет
+            message = await pubsub.get_message(timeout=1.0)
+
+            if message and message["type"] == "message":
+                raw_data = message["data"]
+                data = raw_data.decode("utf-8") if isinstance(raw_data, bytes) else raw_data
+                
+                await websocket.send_text(data)
+
+    except WebSocketDisconnect:
+        logger.info(f"Client disconnected: {user_id}")
+    finally:
+        # Критически важно: отписываемся и закрываем pubsub
+        await pubsub.unsubscribe(channel)
+        await pubsub.close()
+        logger.info(f"Cleanup done for user {user_id}")
+        
 
 @tasks_router.get(
     "",

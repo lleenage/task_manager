@@ -22,6 +22,7 @@ from task_service.infrastructure.rabbitmq.broker import broker
 from task_service.infrastructure.rabbitmq.publisher import RabbitMQPublisher
 from task_service.infrastructure.redis.repository import RedisRepository
 from task_service.infrastructure.redis.cache_invalidator import CacheInvalidator
+from task_service.infrastructure.redis.task_event_publisher import TaskEventPublisher
 from task_service.infrastructure.kafka.publisher import KafkaPublisher
 
 
@@ -101,6 +102,10 @@ class ServiceProvider(Provider):
     scope = Scope.REQUEST
 
     @provide
+    def get_task_event_publisher(self, redis: Redis) -> TaskEventPublisher:
+        return TaskEventPublisher(redis)
+
+    @provide
     def get_rabbitmq_publisher(self, broker: RabbitBroker) -> RabbitMQPublisher:
         return RabbitMQPublisher(broker)
 
@@ -160,8 +165,9 @@ class UseCaseProvider(Provider):
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
+        task_event_publisher: TaskEventPublisher
     ) -> CreateTaskUseCase:
-        return CreateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher)
+        return CreateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher, task_event_publisher)
 
     @provide
     def get_get_tasks(
@@ -181,8 +187,9 @@ class UseCaseProvider(Provider):
         publisher: RabbitMQPublisher,
         cache: RedisRepository,
         kafka_publisher: KafkaPublisher,
+        task_event_publisher: TaskEventPublisher
     ) -> UpdateTaskUseCase:
-        return UpdateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher)
+        return UpdateTaskUseCase(database, repository, history_repository, publisher, cache, kafka_publisher, task_event_publisher)
 
     @provide
     def get_delete_task(

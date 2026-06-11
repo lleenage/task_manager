@@ -21,3 +21,4 @@ arq>=0.25.0
 aiocsv==1.4.0
 email-validator
 aioredis>=2.0.0
+websockets
