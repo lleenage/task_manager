@@ -83,7 +83,7 @@ def valid_create_task() -> CreateTask:
         description="Test Description",
         status=TaskStatus.TODO,
         priority=TaskPriority.MEDIUM,
-        assignee="test_assignee",
+        assignees=["test_assignees"],
         created_by="test_user",
     )
 
@@ -97,7 +97,7 @@ def valid_task_schema(valid_create_task: CreateTask) -> TaskSchema:
         description=valid_create_task.description,
         status=valid_create_task.status,
         priority=valid_create_task.priority,
-        assignee=valid_create_task.assignee,
+        assignees=valid_create_task.assignees,
         due_date=None,
         created_by=valid_create_task.created_by,
         created_at=now,

@@ -1,8 +1,8 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
+from typing import Optional, List
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TaskStatus(str, Enum):
@@ -12,6 +12,7 @@ class TaskStatus(str, Enum):
     IN_PROGRESS = "in_progress"
     DONE = "done"
     CANCELLED = "cancelled"
+    PENDING = "pending"
 
 
 class TaskPriority(str, Enum):
@@ -31,18 +32,18 @@ class TaskEventType(str, Enum):
     DELETED = "deleted"
     STATUS_CHANGED = "status_changed"
     ASSIGNED = "assigned"
+    PRIORITY_ESCALATED = "priority_escalated" 
 
 
 class BaseTask(BaseModel):
     """Базовая схема задачи."""
-
     model_config = ConfigDict(from_attributes=True)
 
     title: str
     description: Optional[str] = None
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
-    assignee: Optional[str] = None
+    assignees: Optional[List[str]] = None
     due_date: Optional[datetime] = None
 
 
@@ -58,15 +59,19 @@ class UpdateTask(BaseTask):
     title: Optional[str] = None
     status: Optional[TaskStatus] = None
     priority: Optional[TaskPriority] = None
+    updated_by: Optional[str] = None
 
 
 class TaskSchema(BaseTask):
     """Схема задачи из БД."""
 
     id: int
+    status_updated_at: datetime
     created_by: str
     created_at: datetime
     updated_at: datetime
+    relevance_score: Optional[float] = None  # балл релевантности
+    search_highlight: Optional[str] = None  # текст с выделением
 
 
 # ======== Межслойные DTO (Filters) ========
@@ -74,12 +79,11 @@ class TaskSchema(BaseTask):
 class TaskFilters(BaseModel):
     """Фильтры для получения задач - межслойная DTO."""
 
-    limit: int
+    limit: Optional[int] = None
     offset: int
     search: Optional[str] = None
     status: Optional[TaskStatus] = None
     priority: Optional[TaskPriority] = None
-    assignee: Optional[str] = None
     created_by: Optional[str] = None
     created_at_gte: Optional[datetime] = None
     created_at_lte: Optional[datetime] = None
@@ -94,7 +98,7 @@ class TaskNotificationMessage(BaseModel):
     event_type: TaskEventType
     task_title: str
     task_description: Optional[str] = None
-    assignee: Optional[str] = None
+    assignees: Optional[List[str]] = None
     status: TaskStatus
     priority: TaskPriority
     created_by: str
