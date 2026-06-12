@@ -1,9 +1,11 @@
 import logging
 import sys
+import json
 from functools import wraps
 from typing import Any, Awaitable, Callable, TypeVar, Union
 
 from task_service.core.config import settings
+
 
 LOG_COLORS = {
     logging.DEBUG: "\033[36m",  # Cyan
@@ -21,8 +23,31 @@ FuncType = TypeVar("FuncType", bound=Callable[..., Union[Any, Awaitable[Any]]])
 class ColoredFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         log_color = LOG_COLORS.get(record.levelno, "")
+        original_msg = record.msg
         record.msg = f"{log_color}{record.msg}{RESET_COLOR}"
-        return super().format(record)
+        result = super().format(record)
+        record.msg = original_msg
+        return result
+    
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        log_entry = {
+            "timestamp": self.formatTime(record, "%Y-%m-%dT%H:%M:%S.%fZ"),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": record.getMessage(),
+            "filename": record.filename,
+            "lineno": record.lineno,
+            "funcName": record.funcName,
+        }
+        # Автоматически подхватывает extra={...}
+        if hasattr(record, "extra_data"):
+            log_entry.update(record.extra_data)
+        if record.exc_info:
+            log_entry["exception"] = self.formatException(record.exc_info)
+            
+        return json.dumps(log_entry, ensure_ascii=False)
 
 
 def is_coroutine_function(func: Callable[..., Any]) -> bool:
@@ -43,9 +68,14 @@ def setup_logging() -> None:
     # Добавляем наш colored handler
     console_handler = logging.StreamHandler(sys.stdout)
     console_handler.setLevel(log_level)
-    console_handler.setFormatter(
-        ColoredFormatter("%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
-    )
+
+    # Выбираем форматтер на основе settings.DOCKER_ENV
+    if getattr(settings, "DOCKER_ENV", False):
+        formatter = JsonFormatter("%(message)s")
+    else:
+        formatter = ColoredFormatter("%(asctime)s | %(levelname)-8s | %(name)s | %(message)s")
+        
+    console_handler.setFormatter(formatter)
     root_logger.addHandler(console_handler)
 
 

@@ -15,6 +15,8 @@ services:
       - env/rabbitmq.env
       - env/redis.env
       - env/kafka.env
+    environment:
+      - DOCKER_ENV=true
     networks:
       - tasks
     ports:
@@ -38,6 +40,8 @@ services:
       - env/rabbitmq.env
       - env/redis.env
       - env/kafka.env
+    environment:
+      - DOCKER_ENV=true
     networks:
       - tasks
     build:
